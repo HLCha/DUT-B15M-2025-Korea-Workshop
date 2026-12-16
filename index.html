@@ -122,6 +122,7 @@ svg { width: 17px; height: 17px; vertical-align: middle; flex: none; }
 }
 .trip-stops time {font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
 .trip-stops p {margin-top:3px;word-break:keep-all;white-space:pre-line}
+.trip-stop-note {grid-column:1/-1;color:var(--muted);font-size:.84em}
 @media(max-width:700px){
  .trip-stops {margin-top:7px;font-size:.82rem}
  .trip-stops li {grid-template-columns:minmax(0,1fr);gap:3px}
@@ -694,10 +695,20 @@ const places = {
     detail: ['Meet near Seoul Station Exit 9, on the Seoul Square side.', '서울역 9번 출구 인근, 서울스퀘어 방면에서 집결'],
     query: '서울스퀘어',
   },
+  fikaMeetingPoint: {
+    name: ['Meeting point', '모임 장소'],
+    naverUrl: 'https://naver.me/xyTaHVBr',
+  },
   songdoTower: {
-    name: ['Booyoung Songdo Tower · 30F', '부영송도타워 30층'],
-    detail: ['241 Incheon tower-daero, Yeonsu-gu, Incheon', '인천 연수구 인천타워대로 241'],
-    query: '인천 연수구 인천타워대로 241 부영송도타워',
+    name: ['Overseas Koreans Welcome Center · Songdo', '송도 재외동포웰컴센터'],
+    detail: ['Booyoung Songdo Tower 2, 30F · 241 Incheon Tower-daero, Yeonsu-gu, Incheon', '인천 연수구 인천타워대로 241, 부영송도타워 2동 30층'],
+    query: '인천 재외동포웰컴센터',
+  },
+  swagat: {
+    name: ['Swagat · Indian Curry', '스와갓 · 인도 커리'],
+    detail: ['Songdo Town, Room 303 (3F) · 124 Harmony-ro, Yeonsu-gu, Incheon', '인천 연수구 하모니로 124, 송도타운 3층 303호'],
+    query: '송도 스와갓 인디아 레스토랑',
+    naverUrl: 'https://naver.me/G4WofyyQ',
   },
 };
 
@@ -743,23 +754,29 @@ const workshopDays = [
     title: ['Field Trip & Knowledge Sharing', '현장 답사 및 지식 교류'], area: ['Incheon', '인천'],
     items: [
       { time: '08:30', title: ['Gather for Departure', '출발 전 집결'], places: ['seoulSquare'] },
+      { time: '10:00–11:00', title: ['Fika Time', '피카 타임'], places: ['fikaMeetingPoint'] },
       { time: '11:00–15:00', title: ['Field Visit & Lunch', '현장 답사 및 점심'], stops: [
-        ['11:00–12:30', 'Lunch', null, 'parangsae'],
-        ['12:30–14:00', 'Historic Downtown Tour', 'Ieum 1977 (이음1977)\nIncheon Citizens’ House (인천시민애집)\n1883 Open Port Salon (1883개항살롱)'],
-        ['14:00–15:00', 'Market Visit & Urban Regeneration Tour', 'Sinpo International Market (신포국제시장)']
+        ['11:00–12:30', 'Lunch', null, 'parangsae', 'Van transfer from Seoul Station to the lunch venue.'],
+        ['12:30–14:00', 'Historic Downtown Tour', 'Ieum 1977 (이음1977)\nIncheon Citizens’ House (인천시민애집)\n1883 Open Port Salon (1883개항살롱)', null, 'Visit Incheon Housing & City Development Corporation’s first urban regeneration project.'],
+        ['14:00–15:00', 'Market Visit & Urban Regeneration Tour', 'Sinpo International Market (신포국제시장)', null, 'Sample local foods at the market.']
       ] },
       {
-        time: '15:00–16:30', title: ['Knowledge Sharing', '지식 교류'],
+        time: '15:00–15:30', title: ['Transfer to Songdo', '송도 이동'],
+        detail: ['25-seat bus to the Overseas Koreans Welcome Center.', '25인승 버스로 송도 재외동포웰컴센터 이동'],
+      },
+      {
+        time: '15:30–17:00', title: ['Knowledge Sharing', '지식 교류'],
         places: ['songdoTower'],
+        detail: ['Incheon’s urban master plan and planning directions for its living areas, plus findings from the international joint research project.', '인천 도시기본계획 체계와 생활권별 계획 방향, 국제공동연구 성과 공유'],
         talks: [
-          ['15:00', ['Opening', '개회'], 'Prof. Yunmi Park (SNU)'],
-          ['15:10', ['Speaker', '발표'], 'Maria Håkansson (CEO, G2O)'],
-          ['15:30', ['Speaker', '발표'], 'Prof. Dakota McCarty (GMU-K)'],
-          ['15:50', ['Speaker', '발표'], 'Halim Cha (PhD student, SNU)'],
-          ['16:05', ['Speaker', '발표'], 'Siyoun Sung (Sr. Planning Mgr., Incheon City)'],
+          ['15:30', ['Opening', '개회'], 'Prof. Yunmi Park (SNU)'],
+          ['15:40', ['Speaker', '발표'], 'Maria Håkansson (CEO, G2O)'],
+          ['16:00', ['Speaker', '발표'], 'Prof. Dakota McCarty (GMU-K)'],
+          ['16:20', ['Speaker', '발표'], 'Halim Cha (PhD student, SNU)'],
+          ['16:35', ['Speaker', '발표'], 'Siyoun Sung (Sr. Planning Mgr., Incheon City)'],
         ],
       },
-      { time: '17:30', title: ['Dinner', '저녁'], detail: ['Restaurant near Songdo, Incheon · Exact venue to be confirmed.', '인천 송도 인근 식당 · 정확한 장소는 주최 측 확인이 필요합니다.'] },
+      { time: '17:30', title: ['Dinner', '저녁'], places: ['swagat'] },
     ],
   },
 ];
@@ -794,20 +811,23 @@ let pageAnimation;
 let scheduleAnimation;
 
 function mapLinks(place) {
-  const query = encodeURIComponent(place.query);
+  const query = encodeURIComponent(place.query ?? '');
   const [latitude, longitude] = place.coordinates ?? [];
   const point = place.coordinates?.join(',');
   const appName = encodeURIComponent(location.protocol === 'file:' ? 'DUT B15M Workshop' : `${location.origin}${location.pathname}`);
   const chromeOnAndroid = /Android/.test(navigator.userAgent) && /Chrome\//.test(navigator.userAgent) && !/; wv\)|KAKAOTALK/i.test(navigator.userAgent);
   const naverPath = point ? `place?lat=${latitude}&lng=${longitude}&name=${query}` : `search?query=${query}`;
   const kakaoPath = point ? `look?p=${point}` : `search?q=${query}`;
+  const naverIntent = place.naverUrl && !point
+    ? null
+    : `${naverPath}&appname=${appName}#Intent;scheme=nmap;package=com.nhn.android.nmap;`;
   const providers = [
-    ['naver', 'N', ['Naver Map', '네이버 지도'], place.naverUrl ?? `https://map.naver.com/p/search/${query}`, `${naverPath}&appname=${appName}#Intent;scheme=nmap;package=com.nhn.android.nmap;`],
+    ['naver', 'N', ['Naver Map', '네이버 지도'], place.naverUrl ?? `https://map.naver.com/p/search/${query}`, naverIntent],
     ['kakao', 'K', ['KakaoMap', '카카오맵'], point ? `https://map.kakao.com/link/map/${query},${point}` : `https://map.kakao.com/link/search/${query}`, `${kakaoPath}#Intent;scheme=kakaomap;package=net.daum.android.map;`],
     ['google', 'G', ['Google Maps', '구글맵'], `https://www.google.com/maps/search/?api=1&query=${point ? encodeURIComponent(point) : query}`],
   ];
 
-  return providers.map(([provider, mark, name, url, app]) => {
+  return providers.filter(([provider]) => place.query || provider === 'naver').map(([provider, mark, name, url, app]) => {
     const description = escapeHtml(`${label(name)} · ${label(place.name)}`);
     const useAppIntent = chromeOnAndroid && app;
     const href = useAppIntent ? `intent://${app}S.browser_fallback_url=${encodeURIComponent(url)};end` : url;
@@ -827,12 +847,20 @@ function placeMarkup(id) {
 
 function sessionMarkup(item) {
   const talks = item.talks?.map(([time, tag, person]) => `<li><time class="talk-time" datetime="${time}">${time}</time><span class="talk-tag">${htmlLabel(tag)}</span><span>${escapeHtml(person)}</span></li>`).join('');
+  const stops = item.stops?.map(([range, activity, venue, placeId, note]) => `<li>
+    <time>${escapeHtml(range)}</time>
+    <div class="${placeId === 'parangsae' ? 'trip-lunch' : ''}">
+      <strong>${escapeHtml(activity)}</strong>
+      ${placeId ? placeMarkup(placeId) : `<p>${escapeHtml(venue)}</p>`}
+      ${note ? `<p class="trip-stop-note">${escapeHtml(note)}</p>` : ''}
+    </div>
+  </li>`).join('');
   return `<li class="session${item.places ? ' session-with-place' : ''}">
     <span class="session-time">${item.time}</span>
     <h3>${htmlLabel(item.title)}</h3>
     <div class="session-info">
       ${item.places ? `<div class="place-list">${item.places.map(placeMarkup).join('')}</div>` : ''}
-      ${item.stops ? `<ol class="trip-stops">${item.stops.map(([range,activity,venue,placeId])=>`<li><time>${escapeHtml(range)}</time><div class="${placeId === 'parangsae' ? 'trip-lunch' : ''}"><strong>${escapeHtml(activity)}</strong>${placeId ? placeMarkup(placeId) : `<p>${escapeHtml(venue)}</p>`}</div></li>`).join('')}</ol>` : ''}
+      ${stops ? `<ol class="trip-stops">${stops}</ol>` : ''}
       ${item.detail ? `<p class="session-detail">${htmlLabel(item.detail)}</p>` : ''}
       ${talks ? `<ul class="talk-list">${talks}</ul>` : ''}
     </div>
@@ -853,8 +881,8 @@ function renderContent() {
 
 function route(navigate) {
   const hash = location.hash.slice(1);
-  const dayIndex = ['day-1', 'day-2', 'day-3'].indexOf(hash);
-  const date = workshopDays.find(day => day.id === hash);
+  const dayIndex = ['day-1', 'day-2'].indexOf(hash);
+  const date = workshopDays.find(day => day.id === (hash === 'day-3' ? 'dec-18' : hash));
   const selectedId = date?.id ?? workshopDays[0].id;
   const isSchedule = Boolean(date) || hash === 'schedule' || hash === 'program';
   const view = isSchedule ? 'schedule' : dayIndex >= 0 || hash === 'participants' ? hash : 'home';
@@ -897,8 +925,9 @@ function showRoute({ hash, view, dayIndex, date, selectedId }, navigate, animate
 
   if (dayIndex >= 0) detailHeading.textContent = `Day ${dayIndex + 1}`;
 
+  const activeNav = hash === 'day-3' ? 'day-3' : view;
   document.querySelectorAll('[data-view]').forEach(link => {
-    if (link.dataset.view === view) link.setAttribute('aria-current', 'page');
+    if (link.dataset.view === activeNav) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   });
 
