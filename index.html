@@ -187,6 +187,7 @@ svg { width: 17px; height: 17px; vertical-align: middle; flex: none; }
 .not-attending { color: var(--muted); }
 .attendance-pending { color: #705820; font-weight: 700; }
 .roster-mobile-date { display: none; }
+.roster-guest-badge { display: inline-block; margin-inline-start: .45em; padding: 1px 7px; border: 1px solid #dccda6; border-radius: 5px; background: #f8f0dd; color: #614b1c; font-size: .72rem; font-weight: 700; white-space: nowrap; vertical-align: middle; }
 .roster-editing tbody th, .roster-editing tbody td { padding: 0 3px; }
 .roster-editing tbody td:first-child { padding-left: 8px; }
 .roster-editing tbody th:not(:last-child), .roster-editing tbody td:not(:last-child) { border-right: 1px solid var(--rule); }
@@ -438,7 +439,7 @@ svg { width: 17px; height: 17px; vertical-align: middle; flex: none; }
           <h1 id="participants-heading" tabindex="-1">Participants</h1>
           <div class="roster-actions">
             <button class="roster-button" type="button" id="edit-roster" aria-controls="participant-table attendee-table" aria-pressed="false">Edit roster</button>
-            <button class="roster-button" type="button" id="download-roster" hidden>Download updated HTML</button>
+            <button class="roster-button" type="button" id="download-roster" hidden>Save updated HTML</button>
           </div>
         </div>
         <p class="roster-status" id="roster-status" role="status"></p>
@@ -660,7 +661,7 @@ setInterval(()=>{if(!total.hidden&&location.hash==='#day-2'&&!document.hidden)lo
   return { load, setRoster };
 }
 </script>
-<script type="application/json" id="participant-data" data-attendee-rows="5 17" data-lunch-ids="0 1 2 3 4 18 5 6 7 8 9 10 11 12 14 15 16 19">[["Yunmi Park","Seoul National University","Professor",[false,true,true]],["Tae-Hyoung Tommy Gim","Seoul National University","Professor",[false,true,false]],["Halim Cha","Seoul National University","PhD Student",[true,true,true]],["Zhaowen Deng","Seoul National University","PhD Student",[true,true,true]],["Jiho Shin","Seoul National University","Master’s Student",[true,true,true]],["Yewon Jeong","Seoul National University","PhD Student",[false,false,true]],["Hyunwoo Kim","University of Seoul","",[false,true,false]],["Kichan Kim","University of Seoul","PhD Student",[true,true,true]],["Dakota McCarty","George Mason University Korea","Professor",[true,true,true]],["Siyoun Sung","Incheon Metropolitan Government","Senior Planning Manager",[false,false,true]],["Seok Eun-yeong","Incheon Metropolitan Government","",[false,false,true]],["Maria Håkansson","Guidance to Zero AB","CEO",[true,true,true]],["Sanna Eveby","Guidance to Zero AB","COO",[true,true,true]],["Todor Stojanovski","KTH Royal Institute of Technology","Researcher",[true,true,true]],["Fabio Hernández Palacio","University of Stavanger","Professor",[true,true,true]],["Daniela Müller-Eie","University of Stavanger","Professor",[true,true,true]],["Todor Milkov Kesarovski","University of Stavanger","Associate Professor",[true,true,true]],["Chiho Kang","","",[null,null,null]]]</script>
+<script type="application/json" id="participant-data" data-attendee-rows="5 17 18" data-lunch-ids="0 1 2 3 4 18 5 6 7 8 9 10 11 12 14 15 16 19 20" data-special-guest-id="20">[["Yunmi Park","Seoul National University","Professor",[false,true,true]],["Tae-Hyoung Tommy Gim","Seoul National University","Professor",[false,true,false]],["Halim Cha","Seoul National University","PhD Student",[true,true,true]],["Zhaowen Deng","Seoul National University","PhD Student",[true,true,true]],["Jiho Shin","Seoul National University","Master’s Student",[true,true,true]],["Yewon Jeong","Seoul National University","PhD Student",[false,false,true]],["Hyunwoo Kim","University of Seoul","",[false,true,false]],["Kichan Kim","University of Seoul","PhD Student",[true,true,true]],["Dakota McCarty","George Mason University Korea","Professor",[true,true,true]],["Siyoun Sung","Incheon Metropolitan Government","Senior Planning Manager",[false,false,true]],["Seok Eun-yeong","Incheon Metropolitan Government","",[false,false,true]],["Maria Håkansson","Guidance to Zero AB","CEO",[true,true,true]],["Sanna Eveby","Guidance to Zero AB","COO",[true,true,true]],["Todor Stojanovski","KTH Royal Institute of Technology","Researcher",[true,true,true]],["Fabio Hernández Palacio","University of Stavanger","Professor",[true,true,true]],["Daniela Müller-Eie","University of Stavanger","Professor",[true,true,true]],["Todor Milkov Kesarovski","University of Stavanger","Associate Professor",[true,true,true]],["Chiho Kang","","",[null,null,null]],["Sunyong Eom","Hanyang University","Associate Professor",[false,true,false]]]</script>
   <script>
 // Capture the original document before the schedule and participant table are rendered.
 const downloadPageTemplate = document.documentElement.cloneNode(true);
@@ -668,7 +669,8 @@ const participantData = document.querySelector('#participant-data');
 const participantRows = JSON.parse(participantData.textContent);
 const attendees = new Set(participantData.dataset.attendeeRows.split(' ').map(Number));
 // Keep the original order IDs even when roster names are edited and exported.
-const lunchOrders = setupLunch(participantData.dataset.lunchIds.split(' ').map(Number));
+const rosterIds = participantData.dataset.lunchIds.split(' ').map(Number);
+const lunchOrders = setupLunch(rosterIds);
 
 // Bilingual labels use [English, Korean]. Place queries are sent to the selected map.
 const places = {
@@ -979,6 +981,7 @@ dates.addEventListener('keydown', event => {
   const publishedRoster = JSON.stringify(participantRows);
   const days = ['Dec 16', 'Dec 17', 'Dec 18'];
   const fields = ['Name', 'Affiliation', 'Position'];
+  const specialGuestId = Number(participantData.dataset.specialGuestId);
   const rosterGroups = [
     { key: 'research', table: document.querySelector('#participant-table'), supplemental: false },
     { key: 'attendee', table: document.querySelector('#attendee-table'), supplemental: true },
@@ -995,29 +998,56 @@ dates.addEventListener('keydown', event => {
   let editing = false;
   let rows = readRoster();
 
+  function validRows(value) {
+    return Array.isArray(value) && value.every(row =>
+      Array.isArray(row) && row.length === 4 && row.slice(0, 3).every(field => typeof field === 'string') &&
+      Array.isArray(row[3]) && row[3].length === days.length &&
+      row[3].every(day => day === null || typeof day === 'boolean'));
+  }
+
   function readRoster() {
+    const current = JSON.parse(publishedRoster);
     try {
       const saved = JSON.parse(localStorage.getItem(storageKey));
-      if (!Array.isArray(saved?.rows)) return JSON.parse(publishedRoster);
-      let savedRows = saved.rows;
-      const previousRoster = participantRows.slice(0, -1);
-      if (participantRows.at(-1)[0] === 'Chiho Kang' &&
-          saved.publishedRoster === JSON.stringify(previousRoster) &&
-          savedRows.length === previousRoster.length) {
-        savedRows = [...savedRows, JSON.parse(publishedRoster).at(-1)];
-      } else if (saved.publishedRoster !== publishedRoster) {
-        return JSON.parse(publishedRoster);
-      }
-      if (savedRows.length === participantRows.length && savedRows.every(row =>
-          Array.isArray(row) && row.length === 4 && row.slice(0, 3).every(value => typeof value === 'string') &&
-          Array.isArray(row[3]) && row[3].length === days.length &&
-          row[3].every(value => value === null || typeof value === 'boolean'))) {
-        return savedRows;
-      }
+      if (!validRows(saved?.rows)) return current;
+      if (saved.publishedRoster === publishedRoster && saved.rows.length === current.length) return saved.rows;
+      const baseline = JSON.parse(saved.publishedRoster);
+      if (!validRows(baseline) || baseline.length !== saved.rows.length) return current;
+
+      // Older files stored rows in the original order without IDs.
+      const ids = Array.isArray(saved.ids) && saved.ids.length === baseline.length
+        ? saved.ids
+        : baseline.map(([name], index) => name === current[index]?.[0] ? rosterIds[index] : null);
+      const drafts = new Map();
+      ids.forEach((id, index) => {
+        if (id !== null) drafts.set(id, { original: baseline[index], edited: saved.rows[index] });
+      });
+
+      // Carry forward browser edits for fields the new file has left unchanged.
+      return current.map((row, index) => {
+        const draft = drafts.get(rosterIds[index]);
+        if (!draft) return row;
+        const { original, edited } = draft;
+        const text = row.slice(0, 3).map((value, field) => value === original[field] ? edited[field] : value);
+        const attendance = row[3].map((value, day) => value === original[3][day] ? edited[3][day] : value);
+        return [...text, attendance];
+      });
     } catch (error) {
       if (!(error instanceof SyntaxError)) storageAvailable = false;
+      return current;
     }
-    return JSON.parse(publishedRoster);
+  }
+
+  function showSaveState() {
+    const changes = JSON.stringify(rows) !== publishedRoster;
+    downloadButton.hidden = !editing && !changes;
+    if (editing || changes) {
+      status.textContent = storageAvailable
+        ? 'Edits are stored in this browser. Use Save updated HTML to write them to a file.'
+        : 'Use Save updated HTML to keep your edits after closing this page.';
+    } else {
+      status.textContent = '';
+    }
   }
 
   function updateAttendanceTotals() {
@@ -1037,9 +1067,11 @@ dates.addEventListener('keydown', event => {
       const content = editing
         ? `<input type="text" data-field="${field}" value="${escapeHtml(value)}" aria-label="${escapeHtml(`${fields[field]} for ${person}`)}" placeholder="${fields[field]}">`
         : escapeHtml(value || '—');
-      return field === 0
-        ? `<th scope="row" role="rowheader" class="roster-name">${content}</th>`
-        : `<td role="cell" class="roster-detail">${content}</td>`;
+      if (field !== 0) return `<td role="cell" class="roster-detail">${content}</td>`;
+      const badge = !editing && rosterIds[rowIndex] === specialGuestId
+        ? ' <span class="roster-guest-badge">Special Guest</span>'
+        : '';
+      return `<th scope="row" role="rowheader" class="roster-name">${content}${badge}</th>`;
     }).join('');
     const attendanceCells = attendance.map((attending, day) => {
       const status = attending === null ? 'Unconfirmed' : attending ? 'Attending' : 'Not attending';
@@ -1070,10 +1102,16 @@ dates.addEventListener('keydown', event => {
     if (storageAvailable) rows = readRoster();
     editButton.textContent = editing ? 'Done editing' : 'Edit roster';
     editButton.setAttribute('aria-pressed', String(editing));
-    downloadButton.hidden = !editing;
-    status.textContent = editing ? 'Changes are saved in this browser.' : '';
-    if (!storageAvailable) status.textContent = 'Browser storage is unavailable. Download the updated HTML to keep your changes.';
+    showSaveState();
     renderRoster();
+  });
+
+  window.addEventListener('storage', event => {
+    if (event.key !== storageKey && event.key !== null) return;
+    rows = readRoster();
+    showSaveState();
+    if (editing) lunchOrders.setRoster(rows);
+    else renderRoster();
   });
 
   rosterCard.addEventListener('input', event => {
@@ -1093,12 +1131,12 @@ dates.addEventListener('keydown', event => {
     lunchOrders.setRoster(rows);
     if (storageAvailable) {
       try {
-        localStorage.setItem(storageKey, JSON.stringify({ publishedRoster, rows }));
+        localStorage.setItem(storageKey, JSON.stringify({ publishedRoster, ids: rosterIds, rows }));
       } catch {
         storageAvailable = false;
-        status.textContent = 'Browser storage is unavailable. Download the updated HTML to keep your changes.';
       }
     }
+    showSaveState();
   });
 
   rosterCard.addEventListener('keydown', event => {
@@ -1109,21 +1147,41 @@ dates.addEventListener('keydown', event => {
     nextRow?.querySelector(`input[data-field="${input.dataset.field}"]`)?.focus();
   });
 
-  downloadButton.addEventListener('click', () => {
+  downloadButton.addEventListener('click', async () => {
     if (storageAvailable) rows = readRoster();
     const documentCopy = downloadPageTemplate.cloneNode(true);
     documentCopy.querySelector('#participant-data').textContent = JSON.stringify(rows).replace(/</g, '\\u003c');
-    const contents = `<!doctype html>\n${documentCopy.outerHTML}\n`;
-    const url = URL.createObjectURL(new Blob([contents], { type: 'text/html;charset=utf-8' }));
+    const contents = new Blob([`<!doctype html>\n${documentCopy.outerHTML}\n`], { type: 'text/html;charset=utf-8' });
+    const basename = decodeURIComponent(location.pathname.split('/').pop() || 'index.html');
+
+    if (location.protocol === 'file:' && typeof window.showSaveFilePicker === 'function') {
+      try {
+        const file = await window.showSaveFilePicker({
+          suggestedName: basename,
+          types: [{ description: 'Workshop HTML', accept: { 'text/html': ['.html'] } }],
+        });
+        const writer = await file.createWritable();
+        await writer.write(contents);
+        await writer.close();
+        status.textContent = `Saved ${file.name} with the current roster.`;
+        return;
+      } catch (error) {
+        if (error.name === 'AbortError') return;
+      }
+    }
+
+    const url = URL.createObjectURL(contents);
     const download = document.createElement('a');
     download.href = url;
-    download.download = 'index.html';
+    download.download = `${basename.replace(/\.html?$/i, '').replace(/_updated$/, '')}_updated.html`;
     document.body.append(download);
     download.click();
     download.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+    status.textContent = 'Open the downloaded HTML to use the saved roster in another browser.';
   });
 
+  showSaveState();
   renderRoster();
 })();
 
