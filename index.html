@@ -278,7 +278,9 @@ svg { width: 17px; height: 17px; vertical-align: middle; flex: none; }
 @media (prefers-reduced-motion: reduce) {
   :root { scroll-behavior: auto; }
 }
-  </style>
+  #login-box {margin:12px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+#login-box input {display:block;max-width:100%;font:inherit;padding:10px;border:1px solid currentColor;border-radius:6px}
+</style>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -402,7 +404,7 @@ svg { width: 17px; height: 17px; vertical-align: middle; flex: none; }
 </style>
 <h2>Lunch at SARSHA</h2>
 <p>Thursday, December 17 · 11:30–14:00 · SNU Building 113, 3F</p>
-<p style="margin:14px 0;padding:12px;background:#f6f9dd;border-radius:10px;font-size:14px"><span id="localScope">Practice orders are saved only in this browser.</span> <a style="font-weight:700" href="https://b15m-korea-workshop-26-dec.mixedbetta.chatgpt.site/#day-2" target="_blank" rel="noopener">Open live workshop orders ↗</a></p><div class="bar"><button id="choiceTab" aria-pressed="true">Choose your meal</button><button id="totalTab" aria-pressed="false">Order totals</button></div>
+<p style="margin:14px 0;padding:12px;background:#f6f9dd;border-radius:10px;font-size:14px">Choose your own name. To change an order, use the same browser or contact the organizer.</p><div class="bar"><button id="choiceTab" aria-pressed="true">Choose your meal</button><button id="totalTab" aria-pressed="false">Order totals</button></div>
 <p role="alert" id="lunchError"></p>
 <form id="mealForm">
 <div class="bar guest-bar">
@@ -422,7 +424,7 @@ svg { width: 17px; height: 17px; vertical-align: middle; flex: none; }
   <div id="guestChoices"></div>
 </dialog>
 <section id="totals" hidden><div class="bar"><strong id="countMeals"></strong><button id="resetMeals">Refresh totals</button></div><div id="orderList"></div>
-<div class="clearArea"><button type="button" id="clearOrders">Clear all orders</button>
+<div class="clearArea"><button type="button" id="clearOrders" hidden>Clear all orders</button>
 <p id="clearStatus" role="status"></p>
 <dialog id="clearDialog" aria-labelledby="clearQuestion" lang="en">
 <strong id="clearQuestion">Are you sure you want to clear all orders?</strong>
@@ -439,10 +441,12 @@ svg { width: 17px; height: 17px; vertical-align: middle; flex: none; }
         <div class="participants-heading">
           <h1 id="participants-heading" tabindex="-1">Participants</h1>
           <div class="roster-actions">
-            <button class="roster-button" type="button" id="edit-roster" aria-controls="participant-table attendee-table" aria-pressed="false">Edit roster</button>
-            <button class="roster-button" type="button" id="download-roster" hidden>Save updated HTML</button>
+            <button class="roster-button" type="button" id="admin-login">Admin</button>
+            <button class="roster-button" type="button" hidden id="edit-roster" aria-controls="participant-table attendee-table" aria-pressed="false">Edit roster</button>
+            <button class="roster-button" type="button" id="download-roster" hidden>Cancel</button>
           </div>
         </div>
+        <form hidden id="login-box"><label>Admin key <input type="password" required autocomplete="off" maxlength="64"></label> <button class="roster-button">Sign in</button></form>
         <p class="roster-status" id="roster-status" role="status"></p>
         <h2 class="roster-heading" id="research-heading">Research team</h2>
         <div class="roster-scroll" role="region" aria-labelledby="research-heading" tabindex="0">
@@ -479,6 +483,12 @@ svg { width: 17px; height: 17px; vertical-align: middle; flex: none; }
   </main>
 
   <script>
+const apiOrigin='https://b15m-workshop-registration-26.ha6570.chatgpt.site';
+let adminKey='', mealToken='';
+function shared(path,data){
+  return fetch(apiOrigin+path,{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(15000),
+    ...(data?{method:'POST',body:JSON.stringify(data)}:{})});
+}
 function setupLunch(rosterIds) {
   const el = id => document.getElementById(id);
   const form = el('mealForm'), send = el('sendMeal'), msg = el('lunchMsg');
@@ -514,30 +524,19 @@ const photos=["data:image/webp;base64,UklGRn5DAABXRUJQVlA4WAoAAAAgAAAAPwEAPwEASU
       <span class="dish-info">${vegan ? veganBadge : ''}<b id="dish-name-${id}">${name}${vegan ? ` <small lang="ko">${ko}</small>` : ''}</b><span class="note" id="dish-description-${id}">${vegan ? '<span class="sr-only">Vegan option. </span>' : ''}${description}</span></span>
     </label>`;
   }).join('');
-const storageKeyLunch='b15m-2026-local-lunch-v38'
-let temporary=[]
-let persistent=true
-try{localStorage.setItem(storageKeyLunch+'-test','1');localStorage.removeItem(storageKeyLunch+'-test')}catch{persistent=false;el('localScope').textContent='Practice orders last only while this tab is open.'}
-async function localLunch(url,options={}){
- const list=persistent?JSON.parse(localStorage.getItem(storageKeyLunch)||'[]'):temporary.slice()
- const reply=(data,status=200)=>({ok:status===200,status,json:async()=>data})
- if(!options.method)return reply(list)
- const input=JSON.parse(options.body)
- if(options.method==='DELETE'){
-  if(JSON.stringify(input)!==JSON.stringify(list.map(x=>[x.person,x.dish,x.rev])))return reply({},409)
-  list.length=0
- }else if(options.method==='POST'){
-  const {person,dish,rev}=input
-  const idx=list.findIndex(x=>x.person===person)
-  if((list[idx]?.rev||0)!==rev)return reply({},409)
-  list[idx<0?list.length:idx]={person,dish,rev:rev+1}
-  list.sort((a,b)=>a.person-b.person)
+async function sharedLunch(url,options={}){
+ if(!options.method)return shared('/orders')
+ const data=JSON.parse(options.body)
+ if(options.method==='DELETE')return shared('/clear',{key:adminKey,snapshot:data})
+ if(!mealToken){
+   try{mealToken=localStorage.getItem('b15m-claim-v1')||''}catch{}
+   if(!mealToken){
+     mealToken=Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,'0')).join('')
+     try{localStorage.setItem('b15m-claim-v1',mealToken)}catch{}
+   }
  }
- if(persistent)localStorage.setItem(storageKeyLunch,JSON.stringify(list))
- else temporary=list
- return reply({ok:true})
+ return shared('/orders',{...data,token:mealToken,key:adminKey})
 }
-
   let rows = [], ready = false, busy = false, seq = 0;
   const prev = () => rows.find(row => String(row.person) === guest);
   function sync() {
@@ -614,7 +613,7 @@ async function localLunch(url,options={}){
   }
 async function load(){
 const n=++seq
-try{const res=await localLunch('/api/lunch',{cache:'no-store'});if(!res.ok)throw Error();const data=await res.json();if(n!==seq)return;rows=data;ready=true;err.textContent='';draw()}
+try{const res=await sharedLunch('/api/lunch',{cache:'no-store'});if(!res.ok)throw Error();const data=await res.json();if(n!==seq)return;rows=data;ready=true;err.textContent='';draw()}
 catch{if(n===seq){ready=false;err.textContent='Unable to refresh orders. Reload this page to retry.'}}
 sync()}
 function switchTab(t){form.hidden=t;total.hidden=!t;el('choiceTab').setAttribute('aria-pressed',!t);el('totalTab').setAttribute('aria-pressed',t);load()}
@@ -638,7 +637,7 @@ el('confirmClear').onclick=async()=>{
  }
  busy=true;sync();status.textContent='Clearing orders…'
  try{
- const r=await localLunch('/api/lunch',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify(snapshot)})
+ const r=await sharedLunch('/api/lunch',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify(snapshot)})
  if(r.status===409)status.textContent='Orders changed. Review the updated totals and try again.'
  else if(r.ok&&(await r.json()).ok){status.textContent='All orders cleared.';form.reset();selectGuest('')}
  else throw Error()
@@ -652,8 +651,9 @@ const person=Number(guest),dish=Number(form.elements.dish.value),rev=prev()?.rev
 if(rev&&!confirm('Replace '+guestName(person)+'’s order with '+menu[dish][0]+'?'))return
 busy=true;seq++;sync();for(const x of form.elements)x.disabled=true
 msg.textContent='Saving…'
-try{const r=await localLunch('/api/lunch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({person,dish,rev})})
-if(r.status===409)msg.textContent='Order changed elsewhere. Review the current order and try again.'
+try{const r=await sharedLunch('/api/lunch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({person,dish,rev})})
+if(r.status===403)msg.textContent='Only the original browser or organizer can update this order.'
+else if(r.status===409)msg.textContent='Order changed elsewhere. Review the current order and try again.'
 else if(!r.ok||!(await r.json()).ok)throw Error()
 else msg.textContent='Saved · '+guestName(person)+' · '+menu[dish][0]}
 catch{msg.textContent='Could not confirm your order. Check the current order before retrying.'}
@@ -665,7 +665,7 @@ setInterval(()=>{if(!total.hidden&&location.hash==='#day-2'&&!document.hidden)lo
 <script type="application/json" id="participant-data" data-attendee-rows="5 17 18" data-lunch-ids="0 1 2 3 4 18 5 6 7 8 9 10 11 12 14 15 16 19 20" data-special-guest-id="20">[["Yunmi Park","Seoul National University","Professor",[false,true,true]],["Tae-Hyoung Tommy Gim","Seoul National University","Professor",[false,true,false]],["Halim Cha","Seoul National University","PhD Student",[true,true,true]],["Zhaowen Deng","Seoul National University","PhD Student",[true,true,true]],["Jiho Shin","Seoul National University","Master’s Student",[true,true,true]],["Yewon Jeong","Seoul National University","PhD Student",[false,false,true]],["Hyunwoo Kim","University of Seoul","",[false,true,false]],["Kichan Kim","University of Seoul","PhD Student",[true,true,true]],["Dakota McCarty","George Mason University Korea","Professor",[true,true,true]],["Siyoun Sung","Incheon Metropolitan Government","Senior Planning Manager",[false,false,true]],["Seok Eun-yeong","Incheon Metropolitan Government","",[false,false,true]],["Maria Håkansson","Guidance to Zero AB","CEO",[true,true,true]],["Sanna Eveby","Guidance to Zero AB","COO",[true,true,true]],["Todor Stojanovski","KTH Royal Institute of Technology","Researcher",[true,true,true]],["Fabio Hernández Palacio","University of Stavanger","Professor",[true,true,true]],["Daniela Müller-Eie","University of Stavanger","Professor",[true,true,true]],["Todor Milkov Kesarovski","University of Stavanger","Associate Professor",[true,true,true]],["Chiho Kang","","",[null,null,null]],["Sunyong Eom","Hanyang University","Associate Professor",[false,true,false]]]</script>
   <script>
 // Capture the original document before the schedule and participant table are rendered.
-const downloadPageTemplate = document.documentElement.cloneNode(true);
+
 const participantData = document.querySelector('#participant-data');
 const participantRows = JSON.parse(participantData.textContent);
 const attendees = new Set(participantData.dataset.attendeeRows.split(' ').map(Number));
@@ -1023,10 +1023,8 @@ dates.addEventListener('keydown', event => {
     group.outputs = days.map((_, index) => document.querySelector(`#${group.key}-attendance-total-${index}`));
   });
   const attendanceNote = document.querySelector('#attendance-note');
-  let storageAvailable = true;
-  let editing = false;
-  let rows = readRoster();
-
+  let editing=false, saving=false, revision=-1, rows=JSON.parse(publishedRoster), sequence=0;
+  const login=document.querySelector('#admin-login'), box=document.querySelector('#login-box');
   function validRows(value) {
     return Array.isArray(value) && value.every(row =>
       Array.isArray(row) && row.length === 4 && row.slice(0, 3).every(field => typeof field === 'string') &&
@@ -1034,51 +1032,45 @@ dates.addEventListener('keydown', event => {
       row[3].every(day => day === null || typeof day === 'boolean'));
   }
 
-  function readRoster() {
-    const current = JSON.parse(publishedRoster);
-    try {
-      const saved = JSON.parse(localStorage.getItem(storageKey));
-      if (!validRows(saved?.rows)) return current;
-      if (saved.publishedRoster === publishedRoster && saved.rows.length === current.length) return saved.rows;
-      const baseline = JSON.parse(saved.publishedRoster);
-      if (!validRows(baseline) || baseline.length !== saved.rows.length) return current;
-
-      // Older files stored rows in the original order without IDs.
-      const ids = Array.isArray(saved.ids) && saved.ids.length === baseline.length
-        ? saved.ids
-        : baseline.map(([name], index) => name === current[index]?.[0] ? rosterIds[index] : null);
-      const drafts = new Map();
-      ids.forEach((id, index) => {
-        if (id !== null) drafts.set(id, { original: baseline[index], edited: saved.rows[index] });
-      });
-
-      // Carry forward browser edits for fields the new file has left unchanged.
-      return current.map((row, index) => {
-        const draft = drafts.get(rosterIds[index]);
-        if (!draft) return row;
-        const { original, edited } = draft;
-        const text = row.slice(0, 3).map((value, field) => value === original[field] ? edited[field] : value);
-        const attendance = row[3].map((value, day) => value === original[3][day] ? edited[3][day] : value);
-        return [...text, attendance];
-      });
-    } catch (error) {
-      if (!(error instanceof SyntaxError)) storageAvailable = false;
-      return current;
+  async function refresh(){
+    if(editing||saving)return;
+    const seq=++sequence;
+    try{
+      const res=await shared('/roster');
+      if(!res.ok)throw Error();
+      const data=await res.json();
+      if(seq!==sequence||editing)return;
+      if(!validRows(data.rows)||data.rows.length!==rosterIds.length)throw Error();
+      if(data.revision!==revision){rows=data.rows;revision=data.revision;renderRoster()}
+      if(status.textContent.startsWith('Offline'))status.textContent='';
+    }catch{
+      if(seq===sequence&&!editing)status.textContent='Offline · Showing the last available roster. Retrying…';
     }
   }
-
-  function showSaveState() {
-    const changes = JSON.stringify(rows) !== publishedRoster;
-    downloadButton.hidden = !editing && !changes;
-    if (editing || changes) {
-      status.textContent = storageAvailable
-        ? 'Edits are stored in this browser. Use Save updated HTML to write them to a file.'
-        : 'Use Save updated HTML to keep your edits after closing this page.';
-    } else {
-      status.textContent = '';
-    }
+  function controls(){
+    login.textContent=adminKey?'Sign out':'Admin';
+    login.disabled=editing;
+    document.querySelector('#clearOrders').hidden=editButton.hidden=!adminKey;
+    downloadButton.hidden=!editing;
+    editButton.textContent=editing?'Save changes':'Edit roster';
+    editButton.setAttribute('aria-pressed',String(editing));
   }
-
+  login.onclick=()=>{
+    if(adminKey){adminKey='';controls();status.textContent='Signed out.';return}
+    box.hidden=!box.hidden;
+    if(!box.hidden)box.querySelector('input').focus();
+  };
+  box.onsubmit=async e=>{
+    e.preventDefault();
+    const input=box.querySelector('input'), key=input.value.trim();
+    input.value='';
+    try{
+      const r=await shared('/admin',{key});
+      if(!r.ok){status.textContent='Sign-in failed. Check your admin key.';return}
+      adminKey=key;box.hidden=true;controls();status.textContent='Signed in as organizer.';
+      await refresh();
+    }catch{status.textContent='Unable to reach the server.'}
+  };
   function updateAttendanceTotals() {
     rosterGroups.forEach(({ outputs, supplemental }) => {
       outputs.forEach((output, day) => {
@@ -1094,7 +1086,7 @@ dates.addEventListener('keydown', event => {
     const person = name || `row ${number}`;
     const textCells = [name, affiliation, position].map((value, field) => {
       const content = editing
-        ? `<input type="text" data-field="${field}" value="${escapeHtml(value)}" aria-label="${escapeHtml(`${fields[field]} for ${person}`)}" placeholder="${fields[field]}">`
+        ? `<input type="text" maxlength="250" data-field="${field}" value="${escapeHtml(value)}" aria-label="${escapeHtml(`${fields[field]} for ${person}`)}" placeholder="${fields[field]}">`
         : escapeHtml(value || '—');
       if (field !== 0) return `<td role="cell" class="roster-detail">${content}</td>`;
       const badge = !editing && rosterIds[rowIndex] === specialGuestId
@@ -1126,28 +1118,49 @@ dates.addEventListener('keydown', event => {
     lunchOrders.setRoster(rows);
   }
 
-  editButton.addEventListener('click', () => {
-    editing = !editing;
-    if (storageAvailable) rows = readRoster();
-    editButton.textContent = editing ? 'Done editing' : 'Edit roster';
-    editButton.setAttribute('aria-pressed', String(editing));
-    showSaveState();
-    renderRoster();
-  });
-
-  window.addEventListener('storage', event => {
-    if (event.key !== storageKey && event.key !== null) return;
-    rows = readRoster();
-    showSaveState();
-    if (editing) lunchOrders.setRoster(rows);
-    else renderRoster();
-  });
-
+  let original;
+  function finish(message){
+    editing=false;controls();renderRoster();status.textContent=message;
+  }
+  downloadButton.onclick=()=>{
+    if(!saving&&confirm('Discard unsaved edits?')){rows=original;finish('Edits discarded.');refresh()}
+  };
+  editButton.onclick=async()=>{
+    if(!adminKey||saving)return;
+    if(!editing){
+      if(revision<0){await refresh();if(revision<0)return}
+      ++sequence;
+      original=structuredClone(rows);
+      editing=true;
+      try{
+        const legacy=JSON.parse(localStorage.getItem(storageKey));
+        if(revision===0&&legacy?.publishedRoster===publishedRoster&&validRows(legacy.rows)&&legacy.rows.length===rows.length&&JSON.stringify(legacy.rows)!==publishedRoster&&confirm('Review earlier edits from this browser? Save changes to publish them.'))rows=legacy.rows;
+      }catch{}
+      controls();renderRoster();status.textContent='Editing · Select Save changes to publish to all devices.';
+      return;
+    }
+    saving=true;
+    editButton.disabled=downloadButton.disabled=true;
+    rosterCard.querySelectorAll('tbody input').forEach(x=>x.disabled=true);
+    status.textContent='Saving…';
+    try{
+      const res=await shared('/roster',{key:adminKey,rows,revision});
+      if(res.status===409){status.textContent='Roster changed elsewhere. Copy your edits, then cancel to reload.';return}
+      if(!res.ok)throw Error();
+      revision=(await res.json()).revision;
+      finish('Saved · Changes are visible to everyone.');
+    }catch{status.textContent='Could not confirm the save. Check your connection and try again.'}
+    finally{
+      saving=false;editButton.disabled=downloadButton.disabled=false;
+      rosterCard.querySelectorAll('tbody input').forEach(x=>x.disabled=false);
+    }
+  };
+  window.addEventListener('beforeunload',e=>{if(editing){e.preventDefault();e.returnValue=''}});
   rosterCard.addEventListener('input', event => {
     const input = event.target;
     if (!editing || !(input instanceof HTMLInputElement) || !input.closest('.roster-table tbody')) return;
     const row = Number(input.closest('tr').dataset.row);
-    if (storageAvailable) rows = readRoster();
+
 
     if (input.type === 'checkbox') {
       rows[row][3][Number(input.dataset.day)] = input.checked;
@@ -1158,14 +1171,7 @@ dates.addEventListener('keydown', event => {
     }
 
     lunchOrders.setRoster(rows);
-    if (storageAvailable) {
-      try {
-        localStorage.setItem(storageKey, JSON.stringify({ publishedRoster, ids: rosterIds, rows }));
-      } catch {
-        storageAvailable = false;
-      }
-    }
-    showSaveState();
+
   });
 
   rosterCard.addEventListener('keydown', event => {
@@ -1176,42 +1182,9 @@ dates.addEventListener('keydown', event => {
     nextRow?.querySelector(`input[data-field="${input.dataset.field}"]`)?.focus();
   });
 
-  downloadButton.addEventListener('click', async () => {
-    if (storageAvailable) rows = readRoster();
-    const documentCopy = downloadPageTemplate.cloneNode(true);
-    documentCopy.querySelector('#participant-data').textContent = JSON.stringify(rows).replace(/</g, '\\u003c');
-    const contents = new Blob([`<!doctype html>\n${documentCopy.outerHTML}\n`], { type: 'text/html;charset=utf-8' });
-    const basename = decodeURIComponent(location.pathname.split('/').pop() || 'index.html');
-
-    if (location.protocol === 'file:' && typeof window.showSaveFilePicker === 'function') {
-      try {
-        const file = await window.showSaveFilePicker({
-          suggestedName: basename,
-          types: [{ description: 'Workshop HTML', accept: { 'text/html': ['.html'] } }],
-        });
-        const writer = await file.createWritable();
-        await writer.write(contents);
-        await writer.close();
-        status.textContent = `Saved ${file.name} with the current roster.`;
-        return;
-      } catch (error) {
-        if (error.name === 'AbortError') return;
-      }
-    }
-
-    const url = URL.createObjectURL(contents);
-    const download = document.createElement('a');
-    download.href = url;
-    download.download = `${basename.replace(/\.html?$/i, '').replace(/_updated$/, '')}_updated.html`;
-    document.body.append(download);
-    download.click();
-    download.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    status.textContent = 'Open the downloaded HTML to use the saved roster in another browser.';
-  });
-
-  showSaveState();
-  renderRoster();
+  controls();renderRoster();refresh();
+  setInterval(()=>{if(!document.hidden)refresh()},15000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
 })();
 
 window.addEventListener('hashchange', () => route(true));
