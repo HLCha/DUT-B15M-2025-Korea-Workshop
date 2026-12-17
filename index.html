@@ -695,8 +695,10 @@ const places = {
     detail: ['Meet near Seoul Station Exit 9, on the Seoul Square side.', '서울역 9번 출구 인근, 서울스퀘어 방면에서 집결'],
     query: '서울스퀘어',
   },
-  fikaMeetingPoint: {
-    name: ['Meeting point', '모임 장소'],
+  cafeInCaritas: {
+    name: ['Cafe in Caritas (카페인카리타스)', '카페인카리타스'],
+    detail: ['1F · 23 Dapdong-ro, Jemulpo-gu, Incheon', '인천 제물포구 답동로 23 1층'],
+    query: '카페인카리타스',
     naverUrl: 'https://naver.me/xyTaHVBr',
   },
   songdoTower: {
@@ -754,9 +756,13 @@ const workshopDays = [
     title: ['Field Trip & Knowledge Sharing', '현장 답사 및 지식 교류'], area: ['Incheon', '인천'],
     items: [
       { time: '08:30', title: ['Gather for Departure', '출발 전 집결'], places: ['seoulSquare'] },
-      { time: '10:00–11:00', title: ['Fika Time', '피카 타임'], places: ['fikaMeetingPoint'] },
+      {
+        time: '10:00–11:00', title: ['Coffee Time', '커피타임'],
+        places: ['cafeInCaritas'],
+        detail: ['Coffee or a visit to Daiso. We’ll choose one on Dec 18.', '커피타임 또는 다이소 방문 중 하나를 12월 18일 논의해 선택합니다.'],
+      },
       { time: '11:00–15:00', title: ['Field Visit & Lunch', '현장 답사 및 점심'], stops: [
-        ['11:00–12:30', 'Lunch', null, 'parangsae', 'Van transfer from Seoul Station to the lunch venue.'],
+        ['11:00–12:30', 'Lunch', null, 'parangsae'],
         ['12:30–14:00', 'Historic Downtown Tour', 'Ieum 1977 (이음1977)\nIncheon Citizens’ House (인천시민애집)\n1883 Open Port Salon (1883개항살롱)', null, 'Visit Incheon Housing & City Development Corporation’s first urban regeneration project.'],
         ['14:00–15:00', 'Market Visit & Urban Regeneration Tour', 'Sinpo International Market (신포국제시장)', null, 'Sample local foods at the market.']
       ] },
