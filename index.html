@@ -690,10 +690,11 @@ const places = {
   parangsae: { name: ['Parangsae Bangatgan · 105 Gaehang-ro', '파랑새방앗간 · 개항로 105'], query: '인천 파랑새방앗간' },
   sarsha: { name: ['SARSHA · SNU Building 113, 3F', '사르샤 · 서울대학교 113동 3층'], query: '서울대학교 사르샤' },
   sadang: { name: ['Shaburi Shabu-Shabu · near Sadang Station', '샤브리 샤브샤브 · 사당역 인근'], query: '사당역 샤브리샤브샤브' },
-  seoulSquare: {
-    name: ['Seoul Square', '서울스퀘어'],
-    detail: ['Meet near Seoul Station Exit 9, on the Seoul Square side.', '서울역 9번 출구 인근, 서울스퀘어 방면에서 집결'],
-    query: '서울스퀘어',
+  seoulStationExit8: {
+    name: ['Seoul Station', '서울역'],
+    detail: ['Meet at Exit 8 (8번 출구).', '서울역 8번 출구에서 집결'],
+    detailHighlight: ['Exit 8 (8번 출구)', '8번 출구'],
+    query: '서울역 8번 출구',
   },
   cafeInCaritas: {
     name: ['Cafe in Caritas (카페인카리타스)', '카페인카리타스'],
@@ -755,7 +756,7 @@ const workshopDays = [
     id: 'dec-18', date: '2026-12-18', shortDate: ['Dec 18', '12월 18일'], weekday: ['Fri', '금요일'],
     title: ['Field Trip & Knowledge Sharing', '현장 답사 및 지식 교류'], area: ['Incheon', '인천'],
     items: [
-      { time: '08:30', title: ['Gather for Departure', '출발 전 집결'], places: ['seoulSquare'] },
+      { time: '08:30', title: ['Gather for Departure', '출발 전 집결'], places: ['seoulStationExit8'] },
       {
         time: '10:00–11:00', title: ['Coffee Time', '커피타임'],
         places: ['cafeInCaritas'],
@@ -844,9 +845,14 @@ function mapLinks(place) {
 
 function placeMarkup(id) {
   const place = places[id];
+  let detail = place.detail ? htmlLabel(place.detail) : '';
+  if (place.detailHighlight) {
+    const highlight = htmlLabel(place.detailHighlight);
+    detail = detail.replace(highlight, `<strong><u>${highlight}</u></strong>`);
+  }
   return `<div class="place-row" data-place="${id}">
     <div><div class="place-name">${pinIcon}<span>${htmlLabel(place.name)}</span></div>
-    ${place.detail ? `<p class="place-meta">${htmlLabel(place.detail)}</p>` : ''}</div>
+    ${detail ? `<p class="place-meta">${detail}</p>` : ''}</div>
     <div class="map-links">${mapLinks(place)}</div>
   </div>`;
 }
